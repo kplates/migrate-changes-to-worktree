@@ -18,6 +18,8 @@ import type {
   OpenTargetAction,
 } from './types.js';
 
+const log = vscode.window.createOutputChannel('Migrate Changes to Worktree');
+
 export function activate(context: vscode.ExtensionContext): void {
   const disposable = vscode.commands.registerCommand(
     'migrate-changes-to-worktree.migrate',
@@ -39,22 +41,28 @@ async function migrateCommand(): Promise<void> {
   }
 
   const sourcePath = workspaceFolder.uri.fsPath;
+  log.appendLine(`[migrate] sourcePath = ${sourcePath}`);
+  log.show(true);
 
   // 2. List worktrees
   let allWorktrees: Worktree[];
   try {
     allWorktrees = await listWorktrees(sourcePath);
-  } catch {
+  } catch (e) {
+    log.appendLine(`[migrate] listWorktrees error: ${e}`);
     vscode.window.showErrorMessage(
       'Migrate Changes: This folder does not appear to be a git repository, or git is not available.'
     );
     return;
   }
 
+  log.appendLine(`[migrate] worktrees: ${JSON.stringify(allWorktrees, null, 2)}`);
   const currentWorktree = identifyCurrentWorktree(sourcePath, allWorktrees);
+  log.appendLine(`[migrate] currentWorktree: ${currentWorktree?.path ?? 'NOT FOUND'}`);
   const targetWorktrees = allWorktrees.filter(
     (wt) => !wt.isBare && wt.path !== currentWorktree?.path
   );
+  log.appendLine(`[migrate] targetWorktrees: ${targetWorktrees.map(w => w.path).join(', ')}`);
 
   if (targetWorktrees.length === 0) {
     vscode.window.showInformationMessage(
@@ -65,6 +73,7 @@ async function migrateCommand(): Promise<void> {
 
   // 3. Check for local changes
   const hasChanges = await hasLocalChanges(sourcePath);
+  log.appendLine(`[migrate] hasLocalChanges = ${hasChanges}`);
   if (!hasChanges) {
     vscode.window.showInformationMessage(
       'Migrate Changes: No local changes to migrate.'
