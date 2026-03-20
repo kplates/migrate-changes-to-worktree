@@ -35,3 +35,30 @@ export async function hasLocalChanges(cwd: string): Promise<boolean> {
   const { stdout } = await gitExec(['status', '--porcelain'], cwd);
   return stdout.trim().length > 0;
 }
+
+/**
+ * Check if there are tracked modifications (staged or unstaged on tracked files).
+ * Returns false if only untracked files exist — git stash push (without
+ * --include-untracked) would error with "No local changes to save" in that case.
+ */
+export async function hasTrackedChanges(cwd: string): Promise<boolean> {
+  const { stdout } = await gitExec(['status', '--porcelain'], cwd);
+  const lines = stdout.trim().split('\n').filter(Boolean);
+  // Porcelain: first two columns are XY status. '??' = untracked.
+  return lines.some((line) => !line.startsWith('??'));
+}
+
+/**
+ * Get list of untracked files (relative paths), respecting .gitignore.
+ */
+export async function getUntrackedFiles(cwd: string): Promise<string[]> {
+  const { stdout } = await gitExec(
+    ['ls-files', '--others', '--exclude-standard'],
+    cwd
+  );
+  const trimmed = stdout.trim();
+  if (trimmed.length === 0) {
+    return [];
+  }
+  return trimmed.split('\n');
+}

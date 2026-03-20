@@ -1,3 +1,5 @@
+import * as fs from 'node:fs/promises';
+import * as path from 'node:path';
 import { gitExec } from './git.js';
 import type { MigrationResult } from './types.js';
 
@@ -7,14 +9,16 @@ export function makeStashMessage(): string {
   return `${STASH_MESSAGE_PREFIX} ${new Date().toISOString()}`;
 }
 
+/**
+ * Stash only tracked changes (staged + unstaged modifications to tracked files).
+ * Does NOT use --include-untracked — untracked files are handled separately
+ * to avoid "already exists, no checkout" errors in the target worktree.
+ */
 export async function stashSourceChanges(
   sourcePath: string,
   message: string
 ): Promise<void> {
-  await gitExec(
-    ['stash', 'push', '--include-untracked', '-m', message],
-    sourcePath
-  );
+  await gitExec(['stash', 'push', '-m', message], sourcePath);
 }
 
 export async function findStashByMessage(
@@ -25,7 +29,6 @@ export async function findStashByMessage(
   const lines = stdout.trim().split('\n');
 
   for (const line of lines) {
-    // Format: "stash@{N}: On <branch>: <message>" or "stash@{N}: <message>"
     const match = line.match(/^(stash@\{\d+\}):/);
     if (match && line.includes(message)) {
       return match[1];
@@ -46,7 +49,6 @@ export async function applyStashInTarget(
     const error = err as Error & { stderr?: string; exitCode?: number | null };
     const stderr = error.stderr ?? error.message;
 
-    // Exit code 1 with conflict markers means partial apply with conflicts
     if (stderr.includes('CONFLICT') || stderr.includes('conflict')) {
       return {
         success: true,
@@ -62,6 +64,75 @@ export async function applyStashInTarget(
       hasConflicts: false,
       error: `Failed to apply stash in target: ${stderr}`,
     };
+  }
+}
+
+/**
+ * Copy untracked files from source worktree to target worktree.
+ * Creates parent directories as needed. Overwrites existing files in target.
+ *
+ * @returns List of files that already existed in target and were overwritten.
+ */
+export async function copyUntrackedFiles(
+  sourcePath: string,
+  targetPath: string,
+  untrackedFiles: string[]
+): Promise<{ copied: string[]; overwritten: string[] }> {
+  const copied: string[] = [];
+  const overwritten: string[] = [];
+
+  for (const relPath of untrackedFiles) {
+    const src = path.join(sourcePath, relPath);
+    const dest = path.join(targetPath, relPath);
+
+    // Create parent directory in target
+    await fs.mkdir(path.dirname(dest), { recursive: true });
+
+    // Check if file already exists in target
+    let exists = false;
+    try {
+      await fs.access(dest);
+      exists = true;
+    } catch {
+      // Does not exist — fine
+    }
+
+    await fs.copyFile(src, dest);
+    copied.push(relPath);
+    if (exists) {
+      overwritten.push(relPath);
+    }
+  }
+
+  return { copied, overwritten };
+}
+
+/**
+ * Remove untracked files from the source worktree.
+ * Cleans up empty parent directories afterwards.
+ */
+export async function removeUntrackedFromSource(
+  sourcePath: string,
+  untrackedFiles: string[]
+): Promise<void> {
+  for (const relPath of untrackedFiles) {
+    const fullPath = path.join(sourcePath, relPath);
+    try {
+      await fs.unlink(fullPath);
+    } catch {
+      // File may already be gone — skip
+    }
+
+    // Try to remove empty parent directories (best-effort, stop on failure)
+    let dir = path.dirname(fullPath);
+    while (dir !== sourcePath && dir.startsWith(sourcePath)) {
+      try {
+        await fs.rmdir(dir);
+        dir = path.dirname(dir);
+      } catch {
+        break; // Directory not empty or other error
+      }
+    }
   }
 }
 
