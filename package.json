@@ -1,0 +1,64 @@
+{
+  "name": "migrate-changes-to-worktree",
+  "displayName": "Migrate Changes to Worktree",
+  "description": "Migrate all local working changes (staged, unstaged, untracked) from the current git worktree to another worktree in the same repo.",
+  "version": "0.1.0",
+  "publisher": "kunalpatel",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Other"
+  ],
+  "activationEvents": [],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "migrate-changes-to-worktree.migrate",
+        "title": "Migrate Changes to Worktree"
+      }
+    ],
+    "configuration": {
+      "title": "Migrate Changes to Worktree",
+      "properties": {
+        "migrateChangesToWorktree.defaultPostAction": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "remove",
+            "keep"
+          ],
+          "default": "ask",
+          "description": "What to do with changes in the source worktree after migration. 'remove' leaves source clean, 'keep' restores changes in source too."
+        },
+        "migrateChangesToWorktree.defaultOpenAction": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "newWindow",
+            "currentWindow",
+            "none"
+          ],
+          "default": "ask",
+          "description": "Whether to open the target worktree after migration."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "node esbuild.js",
+    "watch": "node esbuild.js --watch",
+    "lint": "tsc --noEmit",
+    "package": "npm run compile && vsce package --no-dependencies",
+    "install-ext": "npm run package && code --install-extension migrate-changes-to-worktree-0.1.0.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.7.1",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.3.0"
+  }
+}
