@@ -17,7 +17,8 @@
     "commands": [
       {
         "command": "migrate-changes-to-worktree.migrate",
-        "title": "Migrate Changes to Worktree"
+        "title": "Migrate Working Changes to Worktree",
+        "category": "Git Worktree Migration"
       }
     ],
     "configuration": {
