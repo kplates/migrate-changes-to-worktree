@@ -4,4 +4,8 @@ node_modules/
 tsconfig.json
 esbuild.js
 .gitignore
+.github/
 *.map
+*.vsix
+thisisatest.txt
+.DS_Store

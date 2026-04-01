@@ -3,13 +3,25 @@
   "displayName": "Migrate Changes to Worktree",
   "description": "Migrate all local working changes (staged, unstaged, untracked) from the current git worktree to another worktree in the same repo.",
   "version": "0.1.0",
-  "publisher": "kunalpatel",
+  "publisher": "kplates",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kplates/migrate-changes-to-worktree"
+  },
   "engines": {
     "vscode": "^1.85.0"
   },
   "categories": [
     "SCM Providers",
     "Other"
+  ],
+  "keywords": [
+    "git",
+    "worktree",
+    "stash",
+    "migrate",
+    "changes"
   ],
   "activationEvents": [],
   "main": "./dist/extension.js",
@@ -18,7 +30,7 @@
       {
         "command": "migrate-changes-to-worktree.migrate",
         "title": "Migrate Working Changes to Worktree",
-        "category": "Git Worktree Migration"
+        "category": "Git Worktree"
       }
     ],
     "configuration": {
@@ -53,7 +65,8 @@
     "watch": "node esbuild.js --watch",
     "lint": "tsc --noEmit",
     "package": "npm run compile && vsce package --no-dependencies",
-    "install-ext": "npm run package && code --install-extension migrate-changes-to-worktree-0.1.0.vsix"
+    "install-ext": "npm run package && code --install-extension migrate-changes-to-worktree-0.1.0.vsix",
+    "publish": "npm run compile && vsce publish --no-dependencies"
   },
   "devDependencies": {
     "@types/node": "^20.11.0",

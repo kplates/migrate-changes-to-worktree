@@ -18,8 +18,6 @@ import type {
   OpenTargetAction,
 } from './types.js';
 
-const log = vscode.window.createOutputChannel('Migrate Changes to Worktree');
-
 export function activate(context: vscode.ExtensionContext): void {
   const disposable = vscode.commands.registerCommand(
     'migrate-changes-to-worktree.migrate',
@@ -41,28 +39,22 @@ async function migrateCommand(): Promise<void> {
   }
 
   const sourcePath = workspaceFolder.uri.fsPath;
-  log.appendLine(`[migrate] sourcePath = ${sourcePath}`);
-  log.show(true);
 
   // 2. List worktrees
   let allWorktrees: Worktree[];
   try {
     allWorktrees = await listWorktrees(sourcePath);
-  } catch (e) {
-    log.appendLine(`[migrate] listWorktrees error: ${e}`);
+  } catch {
     vscode.window.showErrorMessage(
       'Migrate Changes: This folder does not appear to be a git repository, or git is not available.'
     );
     return;
   }
 
-  log.appendLine(`[migrate] worktrees: ${JSON.stringify(allWorktrees, null, 2)}`);
   const currentWorktree = identifyCurrentWorktree(sourcePath, allWorktrees);
-  log.appendLine(`[migrate] currentWorktree: ${currentWorktree?.path ?? 'NOT FOUND'}`);
   const targetWorktrees = allWorktrees.filter(
     (wt) => !wt.isBare && wt.path !== currentWorktree?.path
   );
-  log.appendLine(`[migrate] targetWorktrees: ${targetWorktrees.map(w => w.path).join(', ')}`);
 
   if (targetWorktrees.length === 0) {
     vscode.window.showInformationMessage(
@@ -73,7 +65,6 @@ async function migrateCommand(): Promise<void> {
 
   // 3. Check for local changes
   const hasChanges = await hasLocalChanges(sourcePath);
-  log.appendLine(`[migrate] hasLocalChanges = ${hasChanges}`);
   if (!hasChanges) {
     vscode.window.showInformationMessage(
       'Migrate Changes: No local changes to migrate.'
@@ -187,7 +178,6 @@ async function migrateCommand(): Promise<void> {
           }
         } catch (err) {
           const error = err as Error;
-          // If stash was applied, we still partially succeeded — don't rollback tracked changes
           return {
             success: false as const,
             error: `Failed to copy untracked files: ${error.message}${stashRef ? '. Tracked changes were applied to target but untracked files were not.' : ''}`,
@@ -248,7 +238,6 @@ async function migrateCommand(): Promise<void> {
   }
 
   if (postAction === 'remove') {
-    // Drop the stash (tracked changes already removed by stash push)
     if (result.stashRef) {
       try {
         await dropStash(sourcePath, result.stashRef);
@@ -259,7 +248,6 @@ async function migrateCommand(): Promise<void> {
         );
       }
     }
-    // Delete untracked files from source
     if (result.untrackedFiles.length > 0) {
       try {
         await removeUntrackedFromSource(sourcePath, result.untrackedFiles);
@@ -271,7 +259,6 @@ async function migrateCommand(): Promise<void> {
       }
     }
   } else if (postAction === 'keep') {
-    // Pop stash back to source (restores tracked changes)
     if (result.stashRef) {
       try {
         await keepInSource(sourcePath, result.stashRef);
@@ -282,7 +269,6 @@ async function migrateCommand(): Promise<void> {
         );
       }
     }
-    // Untracked files are still in source — nothing to do
   }
 
   // 9. Open target worktree
@@ -335,4 +321,3 @@ async function migrateCommand(): Promise<void> {
     `Migrate Changes: Successfully migrated changes to ${picked.label}.`
   );
 }
-

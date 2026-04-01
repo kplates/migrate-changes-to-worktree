@@ -2,6 +2,8 @@ const esbuild = require('esbuild');
 
 const watch = process.argv.includes('--watch');
 
+//
+
 /** @type {import('esbuild').BuildOptions} */
 const buildOptions = {
   entryPoints: ['src/extension.ts'],
